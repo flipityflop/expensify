@@ -72,6 +72,22 @@
         }
 
         #add-goal-btn { margin: 4px 0 0; }
+
+        .plan-head { gap: 8px; }
+        .plan-head .section-title { margin-right: auto; }
+
+        .plan-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .plan-row .goal-name {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
     </style>
 </head>
 <body>
@@ -97,6 +113,15 @@
         </div>
         <div id="goal-list"><p class="empty-note">Loading goals...</p></div>
         <button type="button" id="add-goal-btn" class="small-btn">Add goal</button>
+
+        <div class="section-head plan-head">
+            <h2 class="section-title">Plans</h2>
+            <button type="button" id="plan-sample-btn" class="small-btn">Sample</button>
+            <button type="button" id="plan-import-btn" class="small-btn">Import</button>
+            <button type="button" id="plan-new-btn" class="small-btn">New</button>
+        </div>
+        <div id="plan-list"><p class="empty-note">Loading plans...</p></div>
+        <input type="file" id="plan-file-input" accept=".md,.txt,.markdown,text/*" style="display: none;">
 
         <div id="goal-modal" class="modal" style="display: none;">
             <div class="modal-content">
@@ -165,5 +190,6 @@
     <script src="auth.js"></script>
     <script src="helpers.js"></script>
     <script src="goals.js"></script>
+    <script src="plans.js"></script>
 </body>
 </html>

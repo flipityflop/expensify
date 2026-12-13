@@ -150,6 +150,16 @@ const initPromise = (async () => {
         updated_at TEXT DEFAULT CURRENT_TIMESTAMP
     )`);
 
+    // Plans on the Goals page: free text the owner works on with an LLM
+    // outside the app, imported and exported whole. The app never reads it.
+    await db.execute(`CREATE TABLE IF NOT EXISTS plans (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        body TEXT NOT NULL DEFAULT '',
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )`);
+
     // Cash flow on the budget page: money that comes in or goes out on a
     // schedule. `days` holds the days of the month (1-31) for a monthly item
     // and the weekdays (0 = Sunday) for a weekly one, comma-separated;
@@ -183,7 +193,8 @@ function toRows(result) {
 }
 
 app.use(cors());
-app.use(express.json());
+// Raised from the 100kb default so a long plan imported on the Goals page fits.
+app.use(express.json({ limit: '2mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 function requireAuth(req, res, next) {
@@ -924,6 +935,83 @@ app.delete('/api/savings-goals/:id', requireAuth, async (req, res) => {
         const result = await db.execute({ sql: 'DELETE FROM savings_goals WHERE id = ?', args: [req.params.id] });
         if (!result.rowsAffected) return res.status(404).json({ error: 'Goal not found' });
         res.json({ message: 'Goal deleted' });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// Plans
+//
+// Shared validation for the create and update routes, as with debts. The body
+// is stored exactly as sent.
+function planFields({ name, body }) {
+    const cleanName = (name || '').trim();
+    if (!cleanName) return { error: 'name is required' };
+    if (typeof body !== 'string') return { error: 'body must be text' };
+    return { args: [cleanName, body] };
+}
+
+// The list leaves the text out: the page shows only names, sizes and dates.
+app.get('/api/plans', requireAuth, async (req, res) => {
+    await initPromise;
+    try {
+        const result = await db.execute('SELECT id, name, length(body) AS size, created_at, updated_at FROM plans ORDER BY updated_at DESC, id DESC');
+        res.json(toRows(result));
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.get('/api/plans/:id', requireAuth, async (req, res) => {
+    await initPromise;
+    try {
+        const result = await db.execute({ sql: 'SELECT * FROM plans WHERE id = ?', args: [req.params.id] });
+        const [plan] = toRows(result);
+        if (!plan) return res.status(404).json({ error: 'Plan not found' });
+        res.json(plan);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.post('/api/plans', requireAuth, async (req, res) => {
+    await initPromise;
+    const { error, args } = planFields(req.body);
+    if (error) return res.status(400).json({ error });
+    const now = new Date().toISOString();
+    try {
+        const result = await db.execute({
+            sql: 'INSERT INTO plans (name, body, created_at, updated_at) VALUES (?, ?, ?, ?)',
+            args: [...args, now, now]
+        });
+        res.json({ id: Number(result.lastInsertRowid), message: 'Plan added' });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.put('/api/plans/:id', requireAuth, async (req, res) => {
+    await initPromise;
+    const { error, args } = planFields(req.body);
+    if (error) return res.status(400).json({ error });
+    try {
+        const result = await db.execute({
+            sql: 'UPDATE plans SET name = ?, body = ?, updated_at = ? WHERE id = ?',
+            args: [...args, new Date().toISOString(), req.params.id]
+        });
+        if (!result.rowsAffected) return res.status(404).json({ error: 'Plan not found' });
+        res.json({ message: 'Plan saved' });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.delete('/api/plans/:id', requireAuth, async (req, res) => {
+    await initPromise;
+    try {
+        const result = await db.execute({ sql: 'DELETE FROM plans WHERE id = ?', args: [req.params.id] });
+        if (!result.rowsAffected) return res.status(404).json({ error: 'Plan not found' });
+        res.json({ message: 'Plan deleted' });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }

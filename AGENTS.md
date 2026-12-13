@@ -251,6 +251,25 @@ The page works out what has to go by each month to get there.
   somewhere else.
 - Put by adds to what is saved, capped at the target, as a debt payoff is.
 
+#### Plans
+
+Text the owner works on with an LLM outside the app, kept here between
+conversations (`plans.js`, table `plans`). The page never shows the text: it
+lists names and dates, and offers New, Import, Export, Delete and Sample.
+
+- **The template** (`planTemplate()`) is the file every plan starts as. Its
+  "Instructions for the AI" section travels inside the file and tells the LLM
+  how to write and return it, so any export can be pasted into a chat as it is.
+  The sample adds a how-to for the owner. That explanation lives in the file,
+  not on the page.
+- **New** asks for a name and stores the template under it.
+- **Import** takes a code fence off a file wrapped in one, since the LLM is
+  told to return the file fenced. It then matches the file to a plan by its
+  `# Plan:` heading, or by the file name Export gives it. A match replaces that
+  plan after a one-line confirm; no match adds a new plan.
+- **Export** downloads the stored text unchanged as `plan-<name>.md`.
+- `express.json` takes up to 2mb for these, up from the 100kb default.
+
 ### Tab bar
 
 - On a phone each tab keeps at least 30% of the width, so the bar slides

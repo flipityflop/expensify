@@ -132,6 +132,14 @@ CREATE TABLE savings_goals (
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE plans (                           -- the Goals page's plans: text for an LLM
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    body TEXT NOT NULL DEFAULT '',             -- Markdown, stored and exported as imported
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE cash_flow_items (                 -- the budget page's cash flow
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
@@ -211,6 +219,11 @@ All require `Authorization: Bearer <APP_PASSWORD>` except `/api/login`.
 | `PUT` | `/api/savings-goals/:id` | Replace a goal's name, target, date, saved amount and notes |
 | `POST` | `/api/savings-goals/:id/save` | Add to what is put by |
 | `DELETE` | `/api/savings-goals/:id` | Delete by id |
+| `GET` | `/api/plans` | All plans without their text, last changed first |
+| `GET` | `/api/plans/:id` | One plan with its text |
+| `POST` | `/api/plans` | Add a plan (`name`, `body`) |
+| `PUT` | `/api/plans/:id` | Replace a plan's name and text |
+| `DELETE` | `/api/plans/:id` | Delete by id |
 | `GET` | `/api/cash-flow` | All cash flow items |
 | `POST` | `/api/cash-flow` | Add one |
 | `PUT` | `/api/cash-flow/:id` | Replace its name, amount, direction, frequency, days and start date |
@@ -269,6 +282,7 @@ expensify-site/
 │   ├── test-accounts.js
 │   ├── test-debt.js
 │   ├── test-goals.js
+│   ├── test-plans.js
 │   └── test-cash-flow.js
 └── public/                # Served by Express static middleware
     ├── index.html         # Main entry form
@@ -276,7 +290,7 @@ expensify-site/
     ├── budget.html        # Goals vs actual, per month, and the cash flow
     ├── all-expenses.html  # Filter / chart / export view
     ├── accounts.html      # Cards, investments, retirement + debt tracker
-    ├── goals.html         # Savings goals and the monthly amount each needs
+    ├── goals.html         # Savings goals and the monthly amount each needs, and plans
     ├── categories.js      # THE category list + account kinds - browser and scripts read it
     ├── hebrew-calendar.js # Rosh Hashanah for any year, for Tzedakah's year
     ├── auth.js            # Shared auth helpers + active-tab marking and sliding
@@ -288,6 +302,7 @@ expensify-site/
     ├── retirement.js      # Retirement accounts section + the growth projection
     ├── debts.js           # Debt tracker section of the accounts page
     ├── goals.js
+    ├── plans.js           # Plans section of the goals page: the LLM template, import/export
     ├── fixed-expenses.js  # Fixed expenses: the modal, opened rows, due-date schedule
     ├── cash-flow.js       # Cash flow section of the budget page
     ├── all-expenses.js
