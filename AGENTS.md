@@ -259,6 +259,12 @@ The page works out what has to go by each month to get there.
   tabs past it.
 - `auth.js` centres the current page's tab on load.
 
+### AI connector
+
+`mcp.js`, at `/mcp/<MCP_SECRET>`; setup is in the README. The owner wants it
+**read-only**: keep every tool a `SELECT` and keep the guard that refuses any
+other SQL. Ask before adding a tool that writes.
+
 ## Working in this repo
 
 - **Script loading.** Pages load classic scripts that share one global scope,

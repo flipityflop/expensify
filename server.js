@@ -4,6 +4,7 @@ const { createClient } = require('@libsql/client');
 const cors = require('cors');
 const path = require('path');
 const { CATEGORIES, INVESTMENT_KINDS, RETIREMENT_KINDS, goalPeriod } = require('./public/categories.js');
+const { createMcpHandler } = require('./mcp.js');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -1054,6 +1055,23 @@ app.delete('/api/expenses/:id', requireAuth, async (req, res) => {
 // The cards page became the accounts page; a phone shortcut saved to the old
 // address still lands somewhere.
 app.get('/cards.html', (req, res) => res.redirect(301, '/accounts.html'));
+
+// Read-only MCP connector for an AI, at /mcp/<MCP_SECRET>. Off unless
+// MCP_SECRET is set. It reads through its own client, which uses
+// MCP_TURSO_AUTH_TOKEN (a read-only Turso token) when that is set, so the
+// database itself refuses any write from it.
+const mcpDb = process.env.MCP_TURSO_AUTH_TOKEN
+    ? createClient({ url: TURSO_DATABASE_URL, authToken: process.env.MCP_TURSO_AUTH_TOKEN })
+    : db;
+const mcpHandler = createMcpHandler({
+    secret: process.env.MCP_SECRET,
+    categories: CATEGORIES,
+    query: async (sql, args) => {
+        await initPromise;
+        return toRows(await mcpDb.execute({ sql, args }));
+    }
+});
+app.all('/mcp/:secret', mcpHandler);
 
 app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
