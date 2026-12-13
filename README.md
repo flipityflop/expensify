@@ -19,6 +19,8 @@ Required in both `.env` (local) and Vercel dashboard (production):
 | `TURSO_DATABASE_URL` | Turso database URL (use `https://` prefix, not `libsql://`, for serverless) |
 | `TURSO_AUTH_TOKEN` | Turso auth token (generate via Turso dashboard) |
 | `APP_PASSWORD` | Password to log into the app |
+| `MCP_SECRET` | Optional. Turns on the read-only AI connector at `/mcp/<MCP_SECRET>`; at least 32 characters |
+| `MCP_TURSO_AUTH_TOKEN` | Optional. A **read-only** Turso token the connector reads with, so the database refuses any write from it |
 
 See `.env.example` for the template.
 
@@ -316,3 +318,28 @@ touch the database.
 ## Deployment
 
 Push to `main` → Vercel auto-deploys. Env vars must be set in the Vercel dashboard.
+
+## AI connector (MCP, read-only)
+
+`mcp.js` lets an AI read the data without a CSV export. It is an MCP server
+(Streamable HTTP, stateless, JSON replies) mounted at `/mcp/<MCP_SECRET>`.
+
+- **Off** unless `MCP_SECRET` is set to 32+ characters. A wrong secret gets 404.
+- **Read-only, three ways:** every tool is a `SELECT`; the connector refuses
+  any SQL that is not one plain `SELECT`; and with `MCP_TURSO_AUTH_TOKEN` set
+  to a read-only Turso token it reads through its own client, so Turso itself
+  refuses writes.
+- **Tools:** `get_overview` (plan, goals, targets, fixed expenses, cards,
+  accounts, debts, savings goals, cash flow, cash on hand), `get_transactions`
+  (filter by dates, category, type, text) and `get_spending_summary`
+  (per category, optionally by month).
+- The secret is in the URL because Claude's custom connector dialog only takes
+  a URL. Treat the URL as a password: change `MCP_SECRET` to revoke it.
+
+Setup: generate a secret (`openssl rand -hex 32`), add `MCP_SECRET` (and
+optionally `MCP_TURSO_AUTH_TOKEN` from `turso db tokens create <db> --read-only`)
+in Vercel, redeploy, then in Claude add a custom connector with the URL
+`https://<your-app>.vercel.app/mcp/<MCP_SECRET>`.
+
+`scripts/test-mcp.js` runs the real server on a throwaway SQLite file and
+checks that every table is unchanged after the tools run.
