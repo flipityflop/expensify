@@ -83,6 +83,10 @@ function setupEventListeners() {
         }
     });
 
+    // Edit modal
+    document.getElementById('edit-type').addEventListener('change', e => fillEditCategories(e.target.value === '1', null));
+    document.getElementById('edit-save').addEventListener('click', saveEditExpense);
+
     // Chart controls
     setupChartEventListeners();
     
@@ -258,10 +262,11 @@ function renderTable() {
                 <td>${date}</td>
                 <td class="${amountClass}">${amountPrefix}$${amount.toFixed(2)}</td>
                 <td><span class="category-tag">${expense.category}</span></td>
-                <td>${expense.what}</td>
-                <td>${expense.merchant || '-'}</td>
-                <td>${expense.event || '-'}</td>
-                <td>
+                <td>${escapeHtml(expense.what)}</td>
+                <td>${escapeHtml(expense.merchant || '-')}</td>
+                <td>${escapeHtml(expense.event || '-')}</td>
+                <td class="row-actions">
+                    ${expense.id > 0 ? `<button class="edit-action" onclick="openEditExpense(${expense.id})" title="Edit">✏️</button>` : ''}
                     <button class="delete-action" onclick="deleteExpense(${expense.id})" title="Delete">
                         🗑️
                     </button>
@@ -1157,8 +1162,96 @@ function consolidateExpenses(expenses, consolidateBy) {
     return Object.values(consolidated);
 }
 
-// Expose deleteExpense to global scope for onclick handlers
+// ---- Edit ---------------------------------------------------------------
+
+let editingExpenseId = null;
+
+// The category list follows the type, as on the add form. A stored category
+// that is in neither list (an old import) is kept as an option so opening and
+// saving does not change it.
+function fillEditCategories(isIncome, current) {
+    const select = document.getElementById('edit-category');
+    const list = isIncome ? INCOME_CATEGORIES : CATEGORIES;
+    fillCategorySelect(select, current && !list.includes(current) ? [current].concat(list) : list, null);
+    if (current) select.value = current;
+    document.getElementById('edit-taxable-field').style.display = isIncome ? '' : 'none';
+}
+
+function openEditExpense(id) {
+    const expense = allExpenses.find(e => e.id === id);
+    if (!expense) return;
+    editingExpenseId = id;
+    const isIncome = !!expense.is_positive;
+    document.getElementById('edit-type').value = isIncome ? '1' : '0';
+    document.getElementById('edit-amount').value = Math.abs(expense.amount).toFixed(2);
+    const date = safeParseDate(expense.expense_date);
+    document.getElementById('edit-date').value = date ? isoDate(date) : expense.expense_date;
+    fillEditCategories(isIncome, expense.category);
+    document.getElementById('edit-what').value = expense.what || '';
+    document.getElementById('edit-merchant').value = expense.merchant || '';
+    document.getElementById('edit-event').value = expense.event || '';
+    document.getElementById('edit-taxable').checked = !!expense.is_taxable;
+    document.getElementById('edit-modal').style.display = 'block';
+}
+
+async function saveEditExpense() {
+    const amount = parseFloat(document.getElementById('edit-amount').value);
+    const isIncome = document.getElementById('edit-type').value === '1';
+    const body = {
+        amount,
+        is_positive: isIncome,
+        expense_date: document.getElementById('edit-date').value,
+        category: document.getElementById('edit-category').value,
+        what: document.getElementById('edit-what').value.trim(),
+        merchant: document.getElementById('edit-merchant').value.trim(),
+        event: document.getElementById('edit-event').value.trim(),
+        is_taxable: isIncome && document.getElementById('edit-taxable').checked
+    };
+    if (!(amount > 0) || !body.expense_date || !body.category || !body.what) {
+        alert('Amount, date, category and description are required.');
+        return;
+    }
+    try {
+        const response = await fetch(`/api/expenses/${editingExpenseId}`, {
+            method: 'PUT',
+            headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+        if (!response.ok) throw new Error((await response.json()).error || 'Save failed');
+        const expense = allExpenses.find(e => e.id === editingExpenseId);
+        Object.assign(expense, body, {
+            amount: isIncome ? amount : -amount,
+            is_positive: isIncome ? 1 : 0,
+            is_taxable: body.is_taxable ? 1 : 0
+        });
+        document.getElementById('edit-modal').style.display = 'none';
+        // Rebuilding the dropdowns clears their choice, so put it back.
+        const eventChoice = eventFilter.value;
+        populateEventFilter();
+        eventFilter.value = eventChoice;
+        const lineCategory = document.getElementById('line-chart-category');
+        const lineChoice = lineCategory.value;
+        populateLineCategoryDropdown();
+        lineCategory.value = lineChoice;
+        updateTzedakah();
+        applyFilters();
+        // Not updateCharts(): the bar chart's update also resets the table's
+        // date filters to its range.
+        if (categoryBarChart) {
+            const bar = getBarChartData(document.getElementById('bar-chart-range').value);
+            categoryBarChart.data.labels = bar.labels;
+            categoryBarChart.data.datasets[0].data = bar.data;
+            categoryBarChart.update();
+        }
+        if (trendLineChart) updateLineChart();
+    } catch (error) {
+        alert(`Could not save: ${error.message}`);
+    }
+}
+
+// Expose row handlers to global scope for onclick
 window.deleteExpense = deleteExpense;
+window.openEditExpense = openEditExpense;
 
 function updateTableDateFiltersFromRange(range) {
     const now = new Date();

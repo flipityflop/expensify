@@ -1658,3 +1658,23 @@ tr:hover {
 }
 
 .danger-btn:hover { background: #991b1b; }
+
+/* Edit, beside .delete-action in the expenses table */
+.row-actions { white-space: nowrap; }
+
+.edit-action {
+    background: #374151;
+    color: white;
+    border: none;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    cursor: pointer;
+    margin-right: 4px;
+    transition: all 0.2s ease;
+}
+
+.edit-action:hover {
+    background: #4b5563;
+    transform: scale(1.05);
+}

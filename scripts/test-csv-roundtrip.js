@@ -39,6 +39,7 @@ const ctx = vm.createContext({
 ctx.window.location = { href: '' };
 
 vm.runInContext(fs.readFileSync(path.join(PUBLIC, 'categories.js'), 'utf8'), ctx);
+vm.runInContext(fs.readFileSync(path.join(PUBLIC, 'helpers.js'), 'utf8'), ctx);
 vm.runInContext(fs.readFileSync(path.join(PUBLIC, 'all-expenses.js'), 'utf8'), ctx);
 // showImportPreview touches DOM nodes the stub cannot fake convincingly.
 vm.runInContext('showImportPreview = function () {};', ctx);

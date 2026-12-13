@@ -215,24 +215,50 @@ app.get('/api/expenses', requireAuth, async (req, res) => {
     }
 });
 
+// Shared by add and edit. Returns { error } or { args } in column order:
+// amount, is_positive, expense_date, category, what, merchant, event, is_taxable.
+function validateExpense(body) {
+    const { amount, is_positive, expense_date, category, what, notes, merchant, event, is_taxable } = body;
+    if (!amount || !expense_date || !category || !what) {
+        return { error: 'Missing required fields' };
+    }
+    if (!Number.isFinite(Number(amount))) return { error: 'Amount must be a number' };
+    const finalAmount = is_positive ? Math.abs(amount) : -Math.abs(amount);
+    // Rows write `merchant`, never `notes`. `notes` is accepted as a fallback
+    // so a CSV with the old header still lands somewhere sensible.
+    const finalMerchant = (merchant || notes || '').trim();
+    return { args: [finalAmount, is_positive ? 1 : 0, expense_date, category, what, finalMerchant, event || '', is_taxable ? 1 : 0] };
+}
+
 // Add expense
 app.post('/api/expenses', requireAuth, async (req, res) => {
     await initPromise;
-    const { amount, is_positive, expense_date, category, what, notes, merchant, event, is_taxable } = req.body;
-    if (!amount || !expense_date || !category || !what) {
-        return res.status(400).json({ error: 'Missing required fields' });
-    }
-    const finalAmount = is_positive ? Math.abs(amount) : -Math.abs(amount);
-    const currentTimestamp = new Date().toISOString();
-    // New rows write `merchant`, never `notes`. `notes` is accepted as a
-    // fallback so a CSV with the old header still lands somewhere sensible.
-    const finalMerchant = (merchant || notes || '').trim();
+    const { error, args } = validateExpense(req.body);
+    if (error) return res.status(400).json({ error });
     try {
         const result = await db.execute({
             sql: 'INSERT INTO expenses (amount, is_positive, expense_date, category, what, merchant, event, is_taxable, submission_date, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            args: [finalAmount, is_positive ? 1 : 0, expense_date, category, what, finalMerchant, event || '', is_taxable ? 1 : 0, currentTimestamp, 2]
+            args: [...args, new Date().toISOString(), 2]
         });
         res.json({ id: Number(result.lastInsertRowid), message: 'Expense added successfully' });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// Edit expense. Submission date and version stay as they were: the row is
+// the same entry, corrected.
+app.put('/api/expenses/:id', requireAuth, async (req, res) => {
+    await initPromise;
+    const { error, args } = validateExpense(req.body);
+    if (error) return res.status(400).json({ error });
+    try {
+        const result = await db.execute({
+            sql: 'UPDATE expenses SET amount = ?, is_positive = ?, expense_date = ?, category = ?, what = ?, merchant = ?, event = ?, is_taxable = ? WHERE id = ?',
+            args: [...args, req.params.id]
+        });
+        if (result.rowsAffected === 0) return res.status(404).json({ error: 'Expense not found' });
+        res.json({ message: 'Expense updated successfully' });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }

@@ -173,6 +173,7 @@ All require `Authorization: Bearer <APP_PASSWORD>` except `/api/login`.
 | `POST` | `/api/login` | Validates password, returns it as token |
 | `GET` | `/api/expenses` | All expenses, newest first |
 | `POST` | `/api/expenses` | Add an expense (always written with `version = 2`) |
+| `PUT` | `/api/expenses/:id` | Edit an expense (keeps its `submission_date` and `version`) |
 | `DELETE` | `/api/expenses/:id` | Delete by id |
 | `GET` | `/api/autocomplete/what?q=` | Suggest descriptions |
 | `GET` | `/api/autocomplete/merchant?q=` | Suggest merchants |
